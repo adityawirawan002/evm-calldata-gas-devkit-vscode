@@ -25,6 +25,10 @@ A **zero-dependency** Ethereum & EVM developer toolkit for **VS Code, Cursor, Wi
 - Live swap & cross-chain bridge quote preview via [AgentRoute](https://route.monis.dpdns.org).
 - Live Pendle PT × Morpho Blue leveraged yield preview via [LoopGuard](https://yield.monis.dpdns.org).
 
+### 5. Cloud `eth_call` Simulator & 24×7 Proxy/Balance Watcher (`Sim & Watch` tab)
+- **100% Free Multi-Chain `eth_call` Simulator (Zero Key)**: Simulate contract calls across **Ethereum**, **Base**, **Arbitrum**, **Optimism**, and **Polygon** with parallel `eth_estimateGas` and automatic Solidity `Error(string)` / `Panic(uint256)` / custom 4-byte revert decoding.
+- **Optional 24×7 Contract Proxy Upgrade & Balance Drain Watcher (Pro — `$5/30d` USDC, zero signup/KYC)**: Monitor up to 15 contracts/wallets for EIP-1967 proxy implementation upgrades, bytecode changes, and low native balance alerts via Discord, Slack, Telegram, or JSON webhooks.
+
 ## Editor Commands
 
 Open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`) or right-click any editor selection:

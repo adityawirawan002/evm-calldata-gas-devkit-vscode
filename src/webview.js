@@ -88,13 +88,15 @@ function renderWebviewHtml(webview) {
       border: 1px solid rgba(245, 158, 11, 0.35);
     }
     .tabs {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      display: flex;
+      flex-wrap: wrap;
       gap: 4px;
       margin-bottom: 10px;
     }
     .tab {
       appearance: none;
+      flex: 1 1 auto;
+      min-width: 56px;
       border: 1px solid var(--border);
       background: transparent;
       color: var(--muted);
@@ -107,6 +109,36 @@ function renderWebviewHtml(webview) {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    .pro-pill {
+      display: inline-block;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 0 4px;
+      border-radius: 3px;
+      background: rgba(129, 140, 248, 0.18);
+      color: var(--indigo);
+      margin-left: 2px;
+      vertical-align: middle;
+    }
+    .check-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 2px 0 7px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .check-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin: 0;
+      cursor: pointer;
+    }
+    .check-row input[type="checkbox"] {
+      width: auto;
+      margin: 0;
     }
     .tab:hover { color: var(--vscode-foreground); }
     .tab.active {
@@ -280,6 +312,7 @@ function renderWebviewHtml(webview) {
     <button class="tab" data-tab="keccak">Keccak / ABI</button>
     <button class="tab" data-tab="units">Units &amp; EIP-55</button>
     <button class="tab" data-tab="gas">Gas &amp; Routes</button>
+    <button class="tab" data-tab="simwatch">Sim &amp; Watch <span class="pro-pill">Pro</span></button>
   </div>
 
   <!-- TAB 1: CALLDATA -->
@@ -440,6 +473,107 @@ function renderWebviewHtml(webview) {
         <button id="lg-refresh-btn" class="btn-sec">Load Pendle &times; Morpho Yields</button>
       </div>
       <div id="lg-output" class="mono" style="color:var(--muted);">Preview live Pendle PT &times; Morpho Blue net loop APYs.</div>
+    </div>
+  </section>
+
+  <!-- TAB 5: SIM & WATCH -->
+  <section id="tab-simwatch" class="panel">
+    <div class="card">
+      <div class="card-title">
+        <span>Multi-Chain eth_call Simulator</span>
+        <span class="pill">Free &middot; Zero Key</span>
+      </div>
+      <div class="row">
+        <div style="max-width:115px;">
+          <label for="sim-chain">Chain</label>
+          <select id="sim-chain">
+            <option value="base" selected>Base</option>
+            <option value="ethereum">Ethereum</option>
+            <option value="arbitrum">Arbitrum</option>
+            <option value="optimism">Optimism</option>
+            <option value="polygon">Polygon</option>
+          </select>
+        </div>
+        <div>
+          <label for="sim-to">To Contract Address</label>
+          <input id="sim-to" type="text" value="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" placeholder="0x..." />
+        </div>
+      </div>
+      <label for="sim-data">Calldata Hex (0x...)</label>
+      <textarea id="sim-data" style="min-height:48px;" placeholder="0x...">0x18160ddd</textarea>
+      <div class="row">
+        <div>
+          <label for="sim-from">From (optional)</label>
+          <input id="sim-from" type="text" placeholder="0x..." />
+        </div>
+        <div style="max-width:120px;">
+          <label for="sim-value">Value (wei / 0x)</label>
+          <input id="sim-value" type="text" placeholder="0" />
+        </div>
+      </div>
+      <div class="row-auto">
+        <button id="sim-run-btn" class="btn">Simulate eth_call</button>
+        <button id="sim-sample-btn" class="btn-sec">USDC totalSupply</button>
+        <button id="sim-from-cd-btn" class="btn-sec">From Calldata Tab</button>
+      </div>
+      <div id="sim-output" class="mono" style="color:var(--muted);">Runs eth_call + eth_estimateGas and decodes Error(string) / Panic reverts via monitor.monis.dpdns.org.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>24&times;7 Proxy &amp; Balance Watcher</span>
+        <span class="pill">Optional Pro &middot; $5/30d</span>
+      </div>
+      <div style="color:var(--muted);font-size:11px;margin-bottom:6px;">
+        Zero signup/KYC. Watch up to 15 contracts across 5 chains for EIP-1967 proxy upgrades, bytecode changes, and balance drains.
+      </div>
+      <label for="watch-key">Pro API Key (mcpw_...)</label>
+      <input id="watch-key" type="password" placeholder="mcpw_... (stored locally in VS Code)" />
+      <div class="row-auto">
+        <button id="watch-save-btn" class="btn">Save Key</button>
+        <button id="watch-refresh-btn" class="btn-sec">Refresh</button>
+        <button id="watch-clear-btn" class="btn-sec">Clear</button>
+        <button class="link-btn" data-url="${escapeHtml(LINKS.cloudPro)}">Get Pro Key (Base/Solana USDC) &#8599;</button>
+      </div>
+      <div id="watch-status" class="mono" style="color:var(--muted);margin-bottom:6px;"></div>
+
+      <div style="border-top:1px dashed var(--border);padding-top:7px;margin-top:4px;">
+        <div class="row">
+          <div>
+            <label for="watch-name">Label</label>
+            <input id="watch-name" type="text" placeholder="USDC Proxy" />
+          </div>
+          <div style="max-width:110px;">
+            <label for="watch-chain">Chain</label>
+            <select id="watch-chain">
+              <option value="base" selected>Base</option>
+              <option value="ethereum">Ethereum</option>
+              <option value="arbitrum">Arbitrum</option>
+              <option value="optimism">Optimism</option>
+              <option value="polygon">Polygon</option>
+            </select>
+          </div>
+        </div>
+        <label for="watch-addr">Contract / Wallet Address</label>
+        <input id="watch-addr" type="text" placeholder="0x..." />
+        <div class="row">
+          <div>
+            <label for="watch-webhook">Alert Webhook (HTTPS Discord/Slack/TG)</label>
+            <input id="watch-webhook" type="text" placeholder="https://discord.com/api/webhooks/..." />
+          </div>
+          <div style="max-width:105px;">
+            <label for="watch-min-eth">Min ETH</label>
+            <input id="watch-min-eth" type="text" placeholder="0.1" />
+          </div>
+        </div>
+        <div class="check-row">
+          <label><input id="watch-code" type="checkbox" checked /> Watch Bytecode</label>
+          <label><input id="watch-proxy" type="checkbox" checked /> Watch EIP-1967 Proxy</label>
+        </div>
+        <button id="watch-add-btn" class="btn-sec">Add 24&times;7 Watch</button>
+      </div>
+
+      <div id="watch-list" style="margin-top:8px;"></div>
     </div>
   </section>
 
@@ -622,6 +756,80 @@ function renderWebviewHtml(webview) {
         vscode.postMessage({ type: "fetchYields" });
       });
 
+      // Sim & Watch actions
+      const simChain = document.getElementById("sim-chain");
+      const simTo = document.getElementById("sim-to");
+      const simData = document.getElementById("sim-data");
+      const simFrom = document.getElementById("sim-from");
+      const simValue = document.getElementById("sim-value");
+      const simOutput = document.getElementById("sim-output");
+      const watchKey = document.getElementById("watch-key");
+      const watchStatus = document.getElementById("watch-status");
+      const watchList = document.getElementById("watch-list");
+
+      document.getElementById("sim-run-btn").addEventListener("click", () => {
+        simOutput.innerHTML = '<div class="mono" style="color:var(--muted);">Simulating on ' + esc(simChain.value) + '...</div>';
+        vscode.postMessage({
+          type: "simulateTx",
+          chain: simChain.value,
+          to: simTo.value,
+          data: simData.value,
+          from: simFrom.value,
+          value: simValue.value
+        });
+      });
+
+      document.getElementById("sim-sample-btn").addEventListener("click", () => {
+        simChain.value = "base";
+        simTo.value = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+        simData.value = "0x18160ddd";
+        simFrom.value = "";
+        simValue.value = "";
+      });
+
+      document.getElementById("sim-from-cd-btn").addEventListener("click", () => {
+        if (cdInput.value.trim()) simData.value = cdInput.value.trim();
+      });
+
+      document.getElementById("watch-save-btn").addEventListener("click", () => {
+        watchStatus.innerHTML = '<span style="color:var(--muted);">Saving key &amp; loading watches...</span>';
+        vscode.postMessage({ type: "saveProKey", apiKey: watchKey.value });
+      });
+
+      document.getElementById("watch-refresh-btn").addEventListener("click", () => {
+        watchStatus.innerHTML = '<span style="color:var(--muted);">Loading watches...</span>';
+        vscode.postMessage({ type: "listWatches", apiKey: watchKey.value });
+      });
+
+      document.getElementById("watch-clear-btn").addEventListener("click", () => {
+        watchKey.value = "";
+        vscode.postMessage({ type: "clearProKey" });
+      });
+
+      document.getElementById("watch-add-btn").addEventListener("click", () => {
+        watchStatus.innerHTML = '<span style="color:var(--muted);">Creating watch...</span>';
+        vscode.postMessage({
+          type: "createWatch",
+          apiKey: watchKey.value,
+          name: document.getElementById("watch-name").value,
+          chain: document.getElementById("watch-chain").value,
+          address: document.getElementById("watch-addr").value,
+          webhookUrl: document.getElementById("watch-webhook").value,
+          minBalanceEth: document.getElementById("watch-min-eth").value,
+          watchCode: document.getElementById("watch-code").checked,
+          watchProxy: document.getElementById("watch-proxy").checked
+        });
+      });
+
+      watchList.addEventListener("click", (ev) => {
+        const delBtn = ev.target.closest("[data-del-watch]");
+        if (delBtn) {
+          const id = delBtn.getAttribute("data-del-watch");
+          watchStatus.innerHTML = '<span style="color:var(--muted);">Deleting watch...</span>';
+          vscode.postMessage({ type: "deleteWatch", apiKey: watchKey.value, id });
+        }
+      });
+
       // Render handlers for host responses
       window.addEventListener("message", (event) => {
         const msg = event.data;
@@ -771,11 +979,94 @@ function renderWebviewHtml(webview) {
               '<div class="mono ok" style="font-weight:700;">' + esc(apy) + '%</div></div>';
           }).join("");
         }
+
+        if (msg.type === "simulateResult") {
+          const s = msg.data;
+          if (!s || !s.ok) {
+            simOutput.innerHTML = '<div class="err mono">' + esc((s && s.error) || "Simulation failed") + '</div>';
+            return;
+          }
+          const statusHtml = s.success
+            ? '<span class="ok" style="font-weight:700;">SUCCESS</span>'
+            : '<span class="err" style="font-weight:700;">REVERTED</span>';
+          const latency = s.latencyMs !== null && s.latencyMs !== undefined ? ' · ' + s.latencyMs + 'ms' : '';
+          let rows =
+            '<div class="kv"><span class="kv-label">Status</span><span>' + statusHtml + ' <span class="pill">' + esc(s.chain) + '</span><span class="mono" style="color:var(--muted);">' + esc(latency) + '</span></span><span></span></div>';
+          if (s.gasEstimate !== null && s.gasEstimate !== undefined) {
+            rows += '<div class="kv"><span class="kv-label">Gas Est.</span><span class="mono" style="color:var(--accent);font-weight:700;">' + esc(s.gasEstimate) + '</span><button class="btn-sec" data-copy="' + esc(s.gasEstimate) + '">Copy</button></div>';
+          }
+          if (s.revertReason) {
+            rows += '<div class="kv"><span class="kv-label">Revert</span><span class="err mono">' + esc(s.revertReason) + '</span><button class="btn-sec" data-copy="' + esc(s.revertReason) + '">Copy</button></div>';
+          }
+          if (s.customErrorSelector) {
+            rows += '<div class="kv"><span class="kv-label">Error 4B</span><span class="mono" style="color:var(--accent);">' + esc(s.customErrorSelector) + '</span><button class="btn-sec" data-copy="' + esc(s.customErrorSelector) + '">Copy</button></div>';
+          }
+          if (s.returnData) {
+            rows += '<div class="kv"><span class="kv-label">Return</span><span class="mono">' + esc(s.returnData) + '</span><button class="btn-sec" data-copy="' + esc(s.returnData) + '">Copy</button></div>';
+          }
+          simOutput.innerHTML = rows;
+        }
+
+        if (msg.type === "proKeyLoaded") {
+          watchKey.value = msg.apiKey || "";
+          if (msg.apiKey) {
+            watchStatus.innerHTML = '<span class="ok">Pro key loaded locally.</span> Click Refresh to view watches.';
+          } else {
+            watchStatus.innerHTML = '<span style="color:var(--muted);">No Pro key saved. Paste an mcpw_... key or unlock with USDC.</span>';
+          }
+        }
+
+        if (msg.type === "watchActionResult") {
+          const r = msg.data;
+          if (!r || !r.ok) {
+            watchStatus.innerHTML = '<span class="err">' + esc((r && r.error) || "Action failed") + '</span>';
+          } else if (msg.action === "create") {
+            watchStatus.innerHTML = '<span class="ok">Watch added (' + esc(r.watch && r.watch.name) + ').</span>';
+            document.getElementById("watch-name").value = "";
+            document.getElementById("watch-addr").value = "";
+          } else if (msg.action === "delete") {
+            watchStatus.innerHTML = '<span class="ok">Watch removed.</span>';
+          }
+        }
+
+        if (msg.type === "watchesResult") {
+          const w = msg.data;
+          if (!w || !w.ok) {
+            watchStatus.innerHTML = '<span class="err">' + esc((w && w.error) || "Failed to load watches") + '</span>';
+            watchList.innerHTML = "";
+            return;
+          }
+          if (w.cleared) {
+            watchStatus.innerHTML = '<span style="color:var(--muted);">Pro key cleared.</span>';
+            watchList.innerHTML = "";
+            return;
+          }
+          const expText = w.expiresAt ? ' · expires ' + String(w.expiresAt).slice(0, 10) : '';
+          watchStatus.innerHTML = '<span class="ok">Active (' + esc(w.watchCount) + '/' + esc(w.maxWatches || 15) + ' watches' + esc(expText) + ')</span>';
+          if (!w.watches || w.watches.length === 0) {
+            watchList.innerHTML = '<div class="mono" style="color:var(--muted);">No watches yet. Add a contract or wallet above.</div>';
+            return;
+          }
+          watchList.innerHTML = w.watches.map((item) => {
+            const bal = item.lastBalanceEth !== null && item.lastBalanceEth !== undefined ? item.lastBalanceEth + ' ETH' : 'pending';
+            const proxy = item.lastProxyImpl ? item.lastProxyImpl.slice(0, 10) + '...' + item.lastProxyImpl.slice(-6) : 'none';
+            const code = item.lastCodeHash ? item.lastCodeHash.slice(0, 10) : 'pending';
+            const errLine = item.lastError ? '<div class="err mono" style="font-size:10px;">Err: ' + esc(item.lastError) + '</div>' : '';
+            return '<div class="word-item">' +
+              '<div class="word-meta"><span><strong>' + esc(item.name) + '</strong> <span class="pill">' + esc(item.chain) + '</span></span>' +
+              '<button class="btn-sec" data-del-watch="' + esc(item.id) + '">Delete</button></div>' +
+              '<div class="mono" style="font-size:10.5px;">' + esc(item.address) + '</div>' +
+              '<div class="mono" style="font-size:10px;color:var(--muted);margin-top:2px;">Bal: ' + esc(bal) + ' · Proxy: ' + esc(proxy) + ' · Code: ' + esc(code) + '</div>' +
+              errLine +
+            '</div>';
+          }).join("");
+        }
       });
 
       // Trigger initial offline decode & keccak on load
       requestDecode(false);
       requestKeccak(false);
+      vscode.postMessage({ type: "initSimWatch" });
     })();
   </script>
 </body>

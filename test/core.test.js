@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
+  CLOUD_BASE_URL,
   SELECTOR_DICTIONARY,
   keccak256,
   normalizeSignature,
@@ -12,6 +13,7 @@ const {
   isValidChecksumAddress,
   lookupLocalSelector,
   decodeCalldata,
+  decodeRevertReason,
   parseUnits,
   formatUnits,
   convertEthUnits,
@@ -20,7 +22,11 @@ const {
   lookupOpenchainSelector,
   fetchMultiChainGas,
   fetchAgentRouteQuote,
-  fetchLoopGuardYields
+  fetchLoopGuardYields,
+  simulateEvmTx,
+  listEvmWatches,
+  createEvmWatch,
+  deleteEvmWatch
 } = require("../src/core");
 const { renderWebviewHtml } = require("../src/webview");
 
@@ -227,8 +233,145 @@ test("Webview HTML uses strict nonce CSP and includes all 4 tabs and ecosystem l
   assert.match(html, /data-tab="keccak"/);
   assert.match(html, /data-tab="units"/);
   assert.match(html, /data-tab="gas"/);
+  assert.match(html, /data-tab="simwatch"/);
+  assert.match(html, /Sim &amp; Watch/);
+  assert.match(html, /class="pro-pill">Pro<\/span>/);
   assert.match(html, /https:\/\/route\.monis\.dpdns\.org/);
   assert.match(html, /https:\/\/yield\.monis\.dpdns\.org/);
+  assert.match(html, /https:\/\/monitor\.monis\.dpdns\.org\/#pro/);
+});
+
+test("decodeRevertReason decodes Error(string), Panic(uint256), and custom 4-byte selectors", () => {
+  const msgHex = Buffer.from("Insufficient allowance", "utf8").toString("hex").padEnd(64, "0");
+  const errHex =
+    "0x08c379a0" +
+    "0000000000000000000000000000000000000000000000000000000000000020" +
+    "0000000000000000000000000000000000000000000000000000000000000016" +
+    msgHex;
+  const errDec = decodeRevertReason(errHex);
+  assert.equal(errDec.kind, "Error");
+  assert.equal(errDec.revertReason, "Insufficient allowance");
+  assert.equal(errDec.customErrorSelector, null);
+
+  const panic11 = decodeRevertReason("0x4e487b710000000000000000000000000000000000000000000000000000000000000011");
+  assert.equal(panic11.kind, "Panic");
+  assert.match(panic11.revertReason, /Panic\(0x11\).*overflow/i);
+
+  const panic12 = decodeRevertReason("0x4e487b710000000000000000000000000000000000000000000000000000000000000012");
+  assert.match(panic12.revertReason, /Division or modulo by zero/i);
+
+  const custom = decodeRevertReason("0x30cd74710000000000000000000000001111111111111111111111111111111111111111");
+  assert.equal(custom.kind, "CustomError");
+  assert.equal(custom.customErrorSelector, "0x30cd7471");
+});
+
+test("Cloud simulator & Pro EVM watches client (simulateEvmTx, list/create/deleteEvmWatch)", async () => {
+  assert.equal(CLOUD_BASE_URL, "https://monitor.monis.dpdns.org");
+  const key = "mcpw_test_extension_key_123456";
+  const target = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+
+  // Rejects invalid key locally before network
+  const badKey = await listEvmWatches("not-a-key");
+  assert.equal(badKey.ok, false);
+
+  const calls = [];
+  const mockFetch = async (url, init = {}) => {
+    calls.push({ url, method: init.method, auth: init.headers && init.headers.Authorization, body: init.body });
+    if (url.endsWith("/api/evm/simulate")) {
+      const parsed = JSON.parse(init.body);
+      if (parsed.data === "0x18160ddd") {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            ok: true,
+            chain: parsed.chain,
+            success: true,
+            returnData: "0x01",
+            revertReason: null,
+            customErrorSelector: null,
+            gasEstimate: 24500,
+            latencyMs: 42
+          })
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({
+          ok: true,
+          chain: parsed.chain,
+          success: false,
+          returnData: "0x4e487b710000000000000000000000000000000000000000000000000000000000000032",
+          revertReason: null,
+          customErrorSelector: null,
+          gasEstimate: null,
+          latencyMs: 55
+        })
+      };
+    }
+    if (url.endsWith("/api/evm/watches") && init.method === "GET") {
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({
+          ok: true,
+          plan: "30d",
+          expiresAt: "2027-01-14T00:00:00.000Z",
+          maxWatches: 15,
+          watchCount: 1,
+          watches: [{ id: "evmw_1", name: "USDC Proxy", chain: "base", address: target.toLowerCase() }]
+        })
+      };
+    }
+    if (url.endsWith("/api/evm/watches") && init.method === "POST") {
+      return {
+        ok: true,
+        status: 201,
+        text: async () => JSON.stringify({
+          ok: true,
+          watch: { id: "evmw_2", name: "Vault", chain: "ethereum", address: target.toLowerCase() }
+        })
+      };
+    }
+    if (url.endsWith("/api/evm/watches/evmw_2") && init.method === "DELETE") {
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ ok: true, deleted: "evmw_2" })
+      };
+    }
+    return { ok: false, status: 404, text: async () => JSON.stringify({ ok: false, error: { message: "not_found" } }) };
+  };
+
+  const simOk = await simulateEvmTx({ chain: "base", to: target, data: "0x18160ddd" }, { fetchImpl: mockFetch });
+  assert.equal(simOk.ok, true);
+  assert.equal(simOk.success, true);
+  assert.equal(simOk.gasEstimate, 24500);
+
+  // Local fallback revert decoding when server returns raw revertData without revertReason
+  const simRev = await simulateEvmTx({ chain: "base", to: target, data: "0xdeadbeef" }, { fetchImpl: mockFetch });
+  assert.equal(simRev.ok, true);
+  assert.equal(simRev.success, false);
+  assert.match(simRev.revertReason, /Panic\(0x32\).*Array index out of bounds/i);
+
+  const list = await listEvmWatches(key, { fetchImpl: mockFetch });
+  assert.equal(list.ok, true);
+  assert.equal(list.watchCount, 1);
+  assert.equal(list.watches[0].id, "evmw_1");
+
+  const created = await createEvmWatch(
+    key,
+    { name: "Vault", chain: "ethereum", address: target, minBalanceEth: "0.5" },
+    { fetchImpl: mockFetch }
+  );
+  assert.equal(created.ok, true);
+  assert.equal(created.watch.id, "evmw_2");
+
+  const deleted = await deleteEvmWatch(key, "evmw_2", { fetchImpl: mockFetch });
+  assert.equal(deleted.ok, true);
+  assert.equal(deleted.deleted, "evmw_2");
+  assert.equal(calls.find((c) => c.method === "GET").auth, `Bearer ${key}`);
 });
 
 test("Live smoke test: OpenChain 4byte lookup & multi-chain EVM RPC gas prices", async () => {

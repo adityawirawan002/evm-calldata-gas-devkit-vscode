@@ -3,10 +3,14 @@
 const http = require("node:http");
 const https = require("node:https");
 
+const CLOUD_BASE_URL = "https://monitor.monis.dpdns.org";
+
 const LINKS = Object.freeze({
   agentRoute: "https://route.monis.dpdns.org",
   loopGuard: "https://yield.monis.dpdns.org",
   openchain: "https://openchain.xyz/signatures",
+  cloudMonitor: CLOUD_BASE_URL,
+  cloudPro: `${CLOUD_BASE_URL}/#pro`,
   repo: "https://github.com/adityawirawan002/evm-calldata-gas-devkit-vscode"
 });
 
@@ -14,6 +18,7 @@ const API_DEFAULTS = Object.freeze({
   openchainUrl: "https://api.openchain.xyz/signature-database/v1/lookup",
   agentRouteBaseUrl: "https://route.monis.dpdns.org",
   loopGuardBaseUrl: "https://yield.monis.dpdns.org",
+  cloudBaseUrl: CLOUD_BASE_URL,
   timeoutMs: 8000
 });
 
@@ -767,7 +772,7 @@ async function fetchJson(url, options = {}) {
   const timeoutMs = Math.max(500, Math.min(30000, Number(options.timeoutMs) || API_DEFAULTS.timeoutMs));
   const headers = {
     Accept: "application/json",
-    "User-Agent": "EVM-Calldata-Gas-DevKit-VSCode/1.0.0",
+    "User-Agent": "EVM-Calldata-Gas-DevKit-VSCode/1.1.0",
     ...(options.headers || {})
   };
 
@@ -976,12 +981,251 @@ async function fetchLoopGuardYields(options = {}) {
   };
 }
 
+/* ========================================================================== *
+ * 6. Solidity Revert Decoder, Cloud Tx Simulator & 24x7 Pro Watch Client     *
+ * ========================================================================== */
+
+const SOLIDITY_PANIC_CODES = Object.freeze({
+  "0x00": "Generic compiler inserted panic",
+  "0x01": "Assertion failed (assert)",
+  "0x11": "Arithmetic overflow or underflow",
+  "0x12": "Division or modulo by zero",
+  "0x21": "Invalid enum value conversion",
+  "0x22": "Incorrectly encoded storage byte array",
+  "0x31": "Pop on empty array",
+  "0x32": "Array index out of bounds",
+  "0x41": "Too much memory allocated",
+  "0x51": "Called zero-initialized function pointer"
+});
+
+function decodeRevertReason(hex) {
+  const raw = String(hex || "").trim();
+  if (!raw) {
+    return { kind: null, revertReason: null, customErrorSelector: null };
+  }
+  const clean = raw.replace(/^0x/i, "").toLowerCase();
+  if (clean.length < 8 || !/^[0-9a-f]+$/.test(clean)) {
+    return { kind: null, revertReason: null, customErrorSelector: null };
+  }
+  const selector = `0x${clean.slice(0, 8)}`;
+  const payload = clean.slice(8);
+
+  // Error(string) -> 0x08c379a0
+  if (selector === "0x08c379a0" && payload.length >= 128) {
+    try {
+      const offsetBytes = Number(BigInt(`0x${payload.slice(0, 64)}`));
+      const lenStart = offsetBytes * 2;
+      if (Number.isSafeInteger(lenStart) && lenStart >= 0 && payload.length >= lenStart + 64) {
+        const strLenBytes = Number(BigInt(`0x${payload.slice(lenStart, lenStart + 64)}`));
+        const strStart = lenStart + 64;
+        const strEnd = strStart + strLenBytes * 2;
+        if (Number.isSafeInteger(strLenBytes) && strLenBytes >= 0 && strLenBytes <= 16384 && payload.length >= strEnd) {
+          const decoded = Buffer.from(payload.slice(strStart, strEnd), "hex").toString("utf8");
+          return { kind: "Error", revertReason: decoded, customErrorSelector: null };
+        }
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  // Panic(uint256) -> 0x4e487b71
+  if (selector === "0x4e487b71" && payload.length >= 64) {
+    try {
+      const codeBig = BigInt(`0x${payload.slice(0, 64)}`);
+      const hexCode = `0x${codeBig.toString(16).padStart(2, "0")}`;
+      const desc = SOLIDITY_PANIC_CODES[hexCode] || "Unknown Solidity panic code";
+      return {
+        kind: "Panic",
+        panicCode: hexCode,
+        revertReason: `Panic(${hexCode}): ${desc}`,
+        customErrorSelector: null
+      };
+    } catch {
+      // fall through
+    }
+  }
+
+  return {
+    kind: "CustomError",
+    revertReason: `Custom error ${selector}`,
+    customErrorSelector: selector
+  };
+}
+
+function extractApiError(res, fallback) {
+  if (res && res.data && res.data.error) {
+    if (typeof res.data.error === "string") return res.data.error;
+    if (res.data.error.message) return String(res.data.error.message);
+    if (res.data.error.code) return String(res.data.error.code);
+  }
+  if (res && res.error) return String(res.error);
+  return fallback;
+}
+
+async function simulateEvmTx(params = {}, options = {}) {
+  const baseUrl = String(options.baseUrl || CLOUD_BASE_URL).replace(/\/+$/, "");
+  const chain = String(params.chain || "base").trim().toLowerCase();
+  const to = String(params.to || "").trim();
+  const data = String(params.data ?? "0x").trim() || "0x";
+  const from = params.from ? String(params.from).trim() : "";
+  const value = params.value !== undefined && params.value !== null ? String(params.value).trim() : "";
+
+  if (!/^0x[0-9a-fA-F]{40}$/.test(to)) {
+    return { ok: false, error: "Destination address (to) must be a valid 20-byte 0x EVM address." };
+  }
+
+  const body = { chain, to, data };
+  if (from) body.from = from;
+  if (value) body.value = value;
+
+  const res = await fetchJson(`${baseUrl}/api/evm/simulate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body,
+    fetchImpl: options.fetchImpl,
+    timeoutMs: options.timeoutMs || 12000
+  });
+
+  if (res.ok && res.data && res.data.ok === true) {
+    const d = res.data;
+    let revertReason = d.revertReason ?? null;
+    let customErrorSelector = d.customErrorSelector ?? null;
+    if (!d.success && !revertReason && d.returnData) {
+      const local = decodeRevertReason(d.returnData);
+      revertReason = local.revertReason;
+      customErrorSelector = customErrorSelector || local.customErrorSelector;
+    }
+    return {
+      ok: true,
+      chain: d.chain || chain,
+      success: Boolean(d.success),
+      returnData: d.returnData ?? null,
+      revertReason,
+      customErrorSelector,
+      gasEstimate: d.gasEstimate ?? null,
+      latencyMs: d.latencyMs ?? null
+    };
+  }
+
+  return {
+    ok: false,
+    status: res.status,
+    error: extractApiError(res, `Simulation failed (HTTP ${res.status || 0}).`)
+  };
+}
+
+function cleanProKey(apiKey) {
+  const key = String(apiKey || "").trim();
+  if (!key || !/^mcpw_[A-Za-z0-9_-]{12,128}$/.test(key)) {
+    return null;
+  }
+  return key;
+}
+
+async function listEvmWatches(apiKey, options = {}) {
+  const key = cleanProKey(apiKey);
+  if (!key) {
+    return { ok: false, watches: [], error: "Enter a valid Pro API key (mcpw_...)." };
+  }
+  const baseUrl = String(options.baseUrl || CLOUD_BASE_URL).replace(/\/+$/, "");
+  const res = await fetchJson(`${baseUrl}/api/evm/watches`, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${key}` },
+    fetchImpl: options.fetchImpl,
+    timeoutMs: options.timeoutMs || 10000
+  });
+  if (res.ok && res.data && res.data.ok === true) {
+    return {
+      ok: true,
+      plan: res.data.plan || null,
+      expiresAt: res.data.expiresAt || null,
+      maxWatches: res.data.maxWatches ?? 15,
+      watchCount: res.data.watchCount ?? (Array.isArray(res.data.watches) ? res.data.watches.length : 0),
+      watches: Array.isArray(res.data.watches) ? res.data.watches : []
+    };
+  }
+  return {
+    ok: false,
+    status: res.status,
+    watches: [],
+    error: extractApiError(res, `Failed to load watches (HTTP ${res.status || 0}).`)
+  };
+}
+
+async function createEvmWatch(apiKey, payload = {}, options = {}) {
+  const key = cleanProKey(apiKey);
+  if (!key) {
+    return { ok: false, error: "Enter a valid Pro API key (mcpw_...)." };
+  }
+  const baseUrl = String(options.baseUrl || CLOUD_BASE_URL).replace(/\/+$/, "");
+  const body = {
+    name: String(payload.name || "").trim(),
+    chain: String(payload.chain || "base").trim().toLowerCase(),
+    address: String(payload.address || "").trim(),
+    webhookUrl: String(payload.webhookUrl || "").trim(),
+    watchCode: payload.watchCode === undefined ? true : Boolean(payload.watchCode),
+    watchProxy: payload.watchProxy === undefined ? true : Boolean(payload.watchProxy)
+  };
+  if (payload.minBalanceEth !== undefined && payload.minBalanceEth !== null && String(payload.minBalanceEth).trim() !== "") {
+    body.minBalanceEth = Number(payload.minBalanceEth);
+  }
+
+  const res = await fetchJson(`${baseUrl}/api/evm/watches`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json"
+    },
+    body,
+    fetchImpl: options.fetchImpl,
+    timeoutMs: options.timeoutMs || 10000
+  });
+
+  if (res.ok && res.data && res.data.ok === true) {
+    return { ok: true, watch: res.data.watch };
+  }
+  return {
+    ok: false,
+    status: res.status,
+    error: extractApiError(res, `Failed to create watch (HTTP ${res.status || 0}).`)
+  };
+}
+
+async function deleteEvmWatch(apiKey, id, options = {}) {
+  const key = cleanProKey(apiKey);
+  if (!key) {
+    return { ok: false, error: "Enter a valid Pro API key (mcpw_...)." };
+  }
+  const watchId = String(id || "").trim();
+  if (!watchId) {
+    return { ok: false, error: "Watch ID is required." };
+  }
+  const baseUrl = String(options.baseUrl || CLOUD_BASE_URL).replace(/\/+$/, "");
+  const res = await fetchJson(`${baseUrl}/api/evm/watches/${encodeURIComponent(watchId)}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${key}` },
+    fetchImpl: options.fetchImpl,
+    timeoutMs: options.timeoutMs || 10000
+  });
+  if (res.ok && res.data && res.data.ok === true) {
+    return { ok: true, deleted: res.data.deleted || watchId };
+  }
+  return {
+    ok: false,
+    status: res.status,
+    error: extractApiError(res, `Failed to delete watch (HTTP ${res.status || 0}).`)
+  };
+}
+
 module.exports = {
+  CLOUD_BASE_URL,
   LINKS,
   API_DEFAULTS,
   GAS_CHAINS,
   SELECTOR_DICTIONARY,
   SELECTOR_MAP,
+  SOLIDITY_PANIC_CODES,
   keccak256Bytes,
   keccak256Hex,
   keccak256,
@@ -994,6 +1238,7 @@ module.exports = {
   isValidChecksumAddress,
   lookupLocalSelector,
   decodeCalldata,
+  decodeRevertReason,
   parseUnits,
   formatUnits,
   convertEthUnits,
@@ -1003,5 +1248,9 @@ module.exports = {
   lookupOpenchainSelector,
   fetchMultiChainGas,
   fetchAgentRouteQuote,
-  fetchLoopGuardYields
+  fetchLoopGuardYields,
+  simulateEvmTx,
+  listEvmWatches,
+  createEvmWatch,
+  deleteEvmWatch
 };

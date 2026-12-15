@@ -15,9 +15,15 @@ const {
   lookupOpenchainSelector,
   fetchMultiChainGas,
   fetchAgentRouteQuote,
-  fetchLoopGuardYields
+  fetchLoopGuardYields,
+  simulateEvmTx,
+  listEvmWatches,
+  createEvmWatch,
+  deleteEvmWatch
 } = require("./core");
 const { renderWebviewHtml } = require("./webview");
+
+const PRO_KEY_STATE = "evmDevkit.proApiKey";
 
 function computeKeccakPayload(rawInput, isHex) {
   const text = String(rawInput ?? "");
@@ -157,6 +163,81 @@ class EvmDevkitViewProvider {
     if (msg.type === "fetchYields") {
       const data = await fetchLoopGuardYields({ limit: 5 });
       webview.postMessage({ type: "yieldsResult", data });
+      return;
+    }
+
+    if (msg.type === "simulateTx") {
+      const data = await simulateEvmTx({
+        chain: msg.chain,
+        to: msg.to,
+        data: msg.data,
+        from: msg.from,
+        value: msg.value
+      });
+      webview.postMessage({ type: "simulateResult", data });
+      return;
+    }
+
+    if (msg.type === "initSimWatch") {
+      const apiKey = String(this.context.globalState.get(PRO_KEY_STATE, "") || "");
+      webview.postMessage({ type: "proKeyLoaded", apiKey });
+      return;
+    }
+
+    if (msg.type === "saveProKey") {
+      const apiKey = String(msg.apiKey || "").trim();
+      await this.context.globalState.update(PRO_KEY_STATE, apiKey);
+      webview.postMessage({ type: "proKeyLoaded", apiKey });
+      if (apiKey) {
+        const data = await listEvmWatches(apiKey);
+        webview.postMessage({ type: "watchesResult", data });
+      } else {
+        webview.postMessage({ type: "watchesResult", data: { ok: true, watches: [], cleared: true } });
+      }
+      return;
+    }
+
+    if (msg.type === "clearProKey") {
+      await this.context.globalState.update(PRO_KEY_STATE, "");
+      webview.postMessage({ type: "proKeyLoaded", apiKey: "" });
+      webview.postMessage({ type: "watchesResult", data: { ok: true, watches: [], cleared: true } });
+      return;
+    }
+
+    if (msg.type === "listWatches") {
+      const apiKey = String(msg.apiKey || this.context.globalState.get(PRO_KEY_STATE, "") || "").trim();
+      const data = await listEvmWatches(apiKey);
+      webview.postMessage({ type: "watchesResult", data });
+      return;
+    }
+
+    if (msg.type === "createWatch") {
+      const apiKey = String(msg.apiKey || this.context.globalState.get(PRO_KEY_STATE, "") || "").trim();
+      const created = await createEvmWatch(apiKey, {
+        name: msg.name,
+        chain: msg.chain,
+        address: msg.address,
+        webhookUrl: msg.webhookUrl,
+        minBalanceEth: msg.minBalanceEth,
+        watchCode: msg.watchCode,
+        watchProxy: msg.watchProxy
+      });
+      webview.postMessage({ type: "watchActionResult", action: "create", data: created });
+      if (created.ok) {
+        const list = await listEvmWatches(apiKey);
+        webview.postMessage({ type: "watchesResult", data: list });
+      }
+      return;
+    }
+
+    if (msg.type === "deleteWatch") {
+      const apiKey = String(msg.apiKey || this.context.globalState.get(PRO_KEY_STATE, "") || "").trim();
+      const removed = await deleteEvmWatch(apiKey, msg.id);
+      webview.postMessage({ type: "watchActionResult", action: "delete", data: removed });
+      if (removed.ok) {
+        const list = await listEvmWatches(apiKey);
+        webview.postMessage({ type: "watchesResult", data: list });
+      }
       return;
     }
 
