@@ -1,0 +1,119 @@
+{
+  "name": "evm-calldata-gas-devkit",
+  "displayName": "EVM Calldata, ABI & Gas DevKit — Keccak & 4-Byte Decoder",
+  "description": "Zero-dependency Ethereum & EVM developer kit for VS Code, Cursor & Windsurf: pure-JS Keccak-256, 4-byte function selectors, event topic0, EIP-55 checksums, 45+ protocol selector dictionary & ABI calldata decoder, exact BigInt Wei/Gwei/ETH & Hex converter, and live multi-chain gas, AgentRoute quotes & LoopGuard yields.",
+  "version": "1.0.0",
+  "publisher": "adityawirawan002",
+  "license": "MIT",
+  "author": {
+    "name": "adityawirawan002"
+  },
+  "homepage": "https://route.monis.dpdns.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/adityawirawan002/evm-calldata-gas-devkit-vscode.git"
+  },
+  "bugs": {
+    "url": "https://github.com/adityawirawan002/evm-calldata-gas-devkit-vscode/issues"
+  },
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#0d1026",
+    "theme": "dark"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Programming Languages",
+    "Debuggers",
+    "Formatters"
+  ],
+  "keywords": [
+    "evm",
+    "ethereum",
+    "solidity",
+    "calldata",
+    "abi",
+    "keccak256",
+    "4byte",
+    "eip55",
+    "gas",
+    "defi",
+    "web3",
+    "base",
+    "arbitrum"
+  ],
+  "main": "./src/extension.js",
+  "activationEvents": [
+    "onView:evmDevkit.sidebarView",
+    "onCommand:evmDevkit.open",
+    "onCommand:evmDevkit.decodeSelection",
+    "onCommand:evmDevkit.keccakSelection",
+    "onCommand:evmDevkit.checksumSelection"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "evm-devkit",
+          "title": "EVM DevKit",
+          "icon": "media/sidebar-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "evm-devkit": [
+        {
+          "type": "webview",
+          "id": "evmDevkit.sidebarView",
+          "name": "EVM Calldata & Gas"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "evmDevkit.open",
+        "title": "EVM DevKit: Open Sidebar"
+      },
+      {
+        "command": "evmDevkit.decodeSelection",
+        "title": "EVM DevKit: Decode Calldata Selection"
+      },
+      {
+        "command": "evmDevkit.keccakSelection",
+        "title": "EVM DevKit: Keccak-256 / 4-Byte Hash Selection"
+      },
+      {
+        "command": "evmDevkit.checksumSelection",
+        "title": "EVM DevKit: EIP-55 Checksum Address Selection"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "evmDevkit.decodeSelection",
+          "when": "editorHasSelection",
+          "group": "evmDevkit@1"
+        },
+        {
+          "command": "evmDevkit.keccakSelection",
+          "when": "editorHasSelection",
+          "group": "evmDevkit@2"
+        },
+        {
+          "command": "evmDevkit.checksumSelection",
+          "when": "editorHasSelection",
+          "group": "evmDevkit@3"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test test/core.test.js",
+    "icon": "node scripts/generate-icon.mjs",
+    "pack:vsix": "node scripts/pack-vsix.mjs",
+    "build": "node scripts/generate-icon.mjs && node scripts/pack-vsix.mjs"
+  }
+}
