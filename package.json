@@ -2,7 +2,7 @@
   "name": "evm-calldata-gas-devkit",
   "displayName": "EVM Calldata, ABI & Gas DevKit — Keccak & 4-Byte Decoder",
   "description": "Zero-dependency Ethereum & EVM developer kit for VS Code, Cursor & Windsurf: pure-JS Keccak-256, 4-byte function selectors, event topic0, EIP-55 checksums, 45+ protocol selector dictionary & ABI calldata decoder, exact BigInt Wei/Gwei/ETH & Hex converter, multi-chain eth_call simulator & revert decoder, live gas, and optional 24x7 proxy/balance watcher.",
-  "version": "1.1.0",
+  "version": "1.2.2",
   "publisher": "adityawirawan002",
   "license": "MIT",
   "author": {

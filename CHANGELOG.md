@@ -2,6 +2,20 @@
 
 All notable changes to **EVM Calldata, ABI & Gas DevKit** will be documented in this file.
 
+## [1.2.2] - 2026-12-25
+
+### Added
+- Added 1-click sidebar action bar controls for the [Cross-Chain Swap Widget Demo](https://adityawirawan002.github.io/cross-chain-swap-widget/), `npx @moni73/swap-widget`, Official MCP `io.github.adityawirawan002/agentroute`, and `npx @moni73/sharp-poly-cli`.
+
+## [1.2.0] - 2026-12-15
+
+### Added
+- **Native In-IDE 2-Step Pro USDC Checkout** (`Base` | `Arbitrum` | `Solana` USDC, `$2/7d`, `$5/30d`, `$12/90d`) inside the optional **Sim & Watch** tab with `globalState` session persistence across VS Code restarts and automatic `mcpw_...` key activation + immediate watch list refresh.
+- **Live Pro Key Health (`GET /api/pro/status`)** displaying active plan, chain, and `daysRemaining` inside the Cloud Watch Pro panel.
+- Exported `createProCheckout`, `activateProCheckout`, and `getProStatus` in `src/core.js`.
+- Hardened `src/webview.js` to strict per-render cryptographic `nonce` CSP (`style-src 'nonce-...'`, `script-src 'nonce-...'`) with 100% pure DOM rendering (zero `innerHTML`, zero inline `style=` attributes).
+- Kept all 4 local free tabs (`Calldata`, `Keccak / ABI`, `Units & EIP-55`, `Gas & Routes`) 100% clean, fast, and unobstructed.
+
 ## [1.1.0] - 2026-12-15
 
 ### Added

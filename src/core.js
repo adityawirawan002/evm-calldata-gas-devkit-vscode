@@ -7,7 +7,9 @@ const CLOUD_BASE_URL = "https://monitor.monis.dpdns.org";
 
 const LINKS = Object.freeze({
   agentRoute: "https://route.monis.dpdns.org",
+  swapWidgetDemo: "https://adityawirawan002.github.io/cross-chain-swap-widget/",
   loopGuard: "https://yield.monis.dpdns.org",
+  sharp: "https://sharp.monis.dpdns.org",
   openchain: "https://openchain.xyz/signatures",
   cloudMonitor: CLOUD_BASE_URL,
   cloudPro: `${CLOUD_BASE_URL}/#pro`,
@@ -1218,6 +1220,85 @@ async function deleteEvmWatch(apiKey, id, options = {}) {
   };
 }
 
+const PRO_CHECKOUT_CHAINS = new Set(["base", "arbitrum", "solana"]);
+const PRO_CHECKOUT_PLANS = new Set(["7d", "30d", "90d"]);
+
+async function createProCheckout({ baseUrl, chain, plan = "30d", payerAddress, fetchImpl, timeoutMs } = {}) {
+  const cleanChain = String(chain || "").trim().toLowerCase();
+  if (!PRO_CHECKOUT_CHAINS.has(cleanChain)) {
+    throw new Error('Chain must be "base", "arbitrum", or "solana".');
+  }
+  const cleanPlan = String(plan || "30d").trim().toLowerCase();
+  if (!PRO_CHECKOUT_PLANS.has(cleanPlan)) {
+    throw new Error('Plan must be "7d", "30d", or "90d".');
+  }
+  const body = { chain: cleanChain, plan: cleanPlan };
+  const cleanPayer = String(payerAddress || "").trim();
+  if (cleanPayer) {
+    if ((cleanChain === "base" || cleanChain === "arbitrum") && !/^0x[0-9a-fA-F]{40}$/.test(cleanPayer)) {
+      throw new Error("Base/Arbitrum wallet address must be a 42-character 0x... EVM address.");
+    }
+    if (cleanChain === "solana" && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(cleanPayer)) {
+      throw new Error("Solana wallet address must be a valid Base58 public key.");
+    }
+    body.payerAddress = cleanPayer;
+  }
+  const apiBase = String(baseUrl || CLOUD_BASE_URL).replace(/\/+$/, "");
+  const res = await fetchJson(`${apiBase}/api/pro/checkout`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body,
+    fetchImpl,
+    timeoutMs: timeoutMs || 12000
+  });
+  if (res.ok && res.data && res.data.ok === true) {
+    return res.data;
+  }
+  throw new Error(extractApiError(res, `Failed to create Pro checkout (HTTP ${res.status || 0}).`));
+}
+
+async function activateProCheckout({ baseUrl, intentId, claimSecret, txHash, fetchImpl, timeoutMs } = {}) {
+  const cleanIntentId = String(intentId || "").trim();
+  const cleanClaimSecret = String(claimSecret || "").trim();
+  const cleanTxHash = String(txHash || "").trim();
+  if (!cleanIntentId || !cleanClaimSecret) {
+    throw new Error("Generate an exact USDC quote (Step 1) before activating.");
+  }
+  if (!cleanTxHash) {
+    throw new Error("Paste your on-chain txHash / transaction signature.");
+  }
+  const apiBase = String(baseUrl || CLOUD_BASE_URL).replace(/\/+$/, "");
+  const res = await fetchJson(`${apiBase}/api/pro/activate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: { intentId: cleanIntentId, claimSecret: cleanClaimSecret, txHash: cleanTxHash },
+    fetchImpl,
+    timeoutMs: timeoutMs || 15000
+  });
+  if (res.ok && res.data && res.data.ok === true) {
+    return res.data;
+  }
+  throw new Error(extractApiError(res, `Failed to activate Pro key (HTTP ${res.status || 0}).`));
+}
+
+async function getProStatus({ baseUrl, apiKey, fetchImpl, timeoutMs } = {}) {
+  const key = cleanProKey(apiKey);
+  if (!key) {
+    throw new Error("Enter a valid Pro API key (mcpw_...).");
+  }
+  const apiBase = String(baseUrl || CLOUD_BASE_URL).replace(/\/+$/, "");
+  const res = await fetchJson(`${apiBase}/api/pro/status`, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${key}`, Accept: "application/json" },
+    fetchImpl,
+    timeoutMs: timeoutMs || 10000
+  });
+  if (res.ok && res.data && res.data.ok === true) {
+    return res.data;
+  }
+  throw new Error(extractApiError(res, `Failed to load Pro status (HTTP ${res.status || 0}).`));
+}
+
 module.exports = {
   CLOUD_BASE_URL,
   LINKS,
@@ -1252,5 +1333,8 @@ module.exports = {
   simulateEvmTx,
   listEvmWatches,
   createEvmWatch,
-  deleteEvmWatch
+  deleteEvmWatch,
+  createProCheckout,
+  activateProCheckout,
+  getProStatus
 };

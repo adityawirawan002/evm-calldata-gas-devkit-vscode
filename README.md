@@ -22,8 +22,10 @@ A **zero-dependency** Ethereum & EVM developer toolkit for **VS Code, Cursor, Wi
 
 ### 4. Multi-Chain Gas & Live DeFi Routing (`Gas & Routes` tab)
 - Live `eth_gasPrice` monitor across **Ethereum**, **Base**, **Arbitrum**, **Optimism**, and **Polygon** with estimated native-token costs for 21k transfers, 65k ERC-20 transfers, and 150k swaps.
-- Live swap & cross-chain bridge quote preview via [AgentRoute](https://route.monis.dpdns.org).
+- Live 59-chain swap & cross-chain bridge quote preview via [AgentRoute](https://route.monis.dpdns.org) (Official MCP: `io.github.adityawirawan002/agentroute` at `https://route.monis.dpdns.org/mcp`).
+- Embeddable Cross-Chain Swap Widget: run `npx @moni73/swap-widget` or try the [Live Swap Widget Demo](https://adityawirawan002.github.io/cross-chain-swap-widget/).
 - Live Pendle PT × Morpho Blue leveraged yield preview via [LoopGuard](https://yield.monis.dpdns.org).
+- Polymarket CLOB V2 CLI for prediction market execution: `npx @moni73/sharp-poly-cli` ([Sharp Polymarket](https://sharp.monis.dpdns.org)).
 
 ### 5. Cloud `eth_call` Simulator & 24×7 Proxy/Balance Watcher (`Sim & Watch` tab)
 - **100% Free Multi-Chain `eth_call` Simulator (Zero Key)**: Simulate contract calls across **Ethereum**, **Base**, **Arbitrum**, **Optimism**, and **Polygon** with parallel `eth_estimateGas` and automatic Solidity `Error(string)` / `Panic(uint256)` / custom 4-byte revert decoding.

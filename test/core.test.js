@@ -2,6 +2,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const {
   CLOUD_BASE_URL,
   SELECTOR_DICTIONARY,
@@ -26,7 +28,10 @@ const {
   simulateEvmTx,
   listEvmWatches,
   createEvmWatch,
-  deleteEvmWatch
+  deleteEvmWatch,
+  createProCheckout,
+  activateProCheckout,
+  getProStatus
 } = require("../src/core");
 const { renderWebviewHtml } = require("../src/webview");
 
@@ -227,8 +232,14 @@ test("Mocked API clients handle OpenChain, Gas RPCs, AgentRoute, and LoopGuard f
 
 test("Webview HTML uses strict nonce CSP and includes all 4 tabs and ecosystem links", () => {
   const html = renderWebviewHtml({ cspSource: "vscode-webview://test" });
+  const html2 = renderWebviewHtml({ cspSource: "vscode-webview://test" });
   assert.match(html, /Content-Security-Policy/);
-  assert.match(html, /script-src 'nonce-[A-Za-z0-9+/=]+'/);
+  const m1 = /script-src 'nonce-([A-Za-z0-9+/=]+)'/.exec(html);
+  const m2 = /script-src 'nonce-([A-Za-z0-9+/=]+)'/.exec(html2);
+  assert.ok(m1 && m2 && m1[1] !== m2[1], "Each render must emit a fresh nonce");
+  assert.ok(html.includes(`style-src 'nonce-${m1[1]}'`));
+  assert.ok(html.includes(`<style nonce="${m1[1]}">`));
+  assert.ok(html.includes(`<script nonce="${m1[1]}">`));
   assert.match(html, /data-tab="calldata"/);
   assert.match(html, /data-tab="keccak"/);
   assert.match(html, /data-tab="units"/);
@@ -236,9 +247,104 @@ test("Webview HTML uses strict nonce CSP and includes all 4 tabs and ecosystem l
   assert.match(html, /data-tab="simwatch"/);
   assert.match(html, /Sim &amp; Watch/);
   assert.match(html, /class="pro-pill">Pro<\/span>/);
+  assert.match(html, /Arbitrum USDC/);
+  assert.match(html, /1\. Generate Exact USDC Amount/);
+  assert.match(html, /2\. Verify &amp; Auto-Activate Key/);
   assert.match(html, /https:\/\/route\.monis\.dpdns\.org/);
+  assert.match(html, /https:\/\/adityawirawan002\.github\.io\/cross-chain-swap-widget\//);
+  assert.match(html, /npx @moni73\/swap-widget/);
+  assert.match(html, /io\.github\.adityawirawan002\/agentroute/);
+  assert.match(html, /npx @moni73\/sharp-poly-cli/);
   assert.match(html, /https:\/\/yield\.monis\.dpdns\.org/);
   assert.match(html, /https:\/\/monitor\.monis\.dpdns\.org\/#pro/);
+  const webviewSrc = fs.readFileSync(path.join(__dirname, "..", "src", "webview.js"), "utf8");
+  assert.equal(/\binnerHTML\b/.test(webviewSrc), false, "Must not use innerHTML");
+  assert.equal(/\bouterHTML\b/.test(webviewSrc), false, "Must not use outerHTML");
+  assert.equal(/\beval\s*\(/.test(webviewSrc), false, "Must not use eval()");
+  const htmlNoScript = html.replace(/<script[\s\S]*?<\/script>/g, "");
+  assert.equal(/\son[a-z]+\s*=/i.test(htmlNoScript), false, "Must not use inline on*= handlers");
+  assert.equal(/\sstyle\s*=/i.test(htmlNoScript), false, "Must not use inline style= attributes");
+  const scriptMatch = html.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/);
+  assert.ok(scriptMatch);
+  assert.doesNotThrow(() => new Function(scriptMatch[1]), "Inline webview script must parse cleanly");
+});
+
+test("In-IDE 2-step Pro checkout helpers (Base/Arbitrum/Solana) & GET /api/pro/status", async () => {
+  await assert.rejects(() => createProCheckout({ chain: "polygon", plan: "30d" }), /base.*arbitrum.*solana/i);
+  await assert.rejects(() => createProCheckout({ chain: "arbitrum", plan: "14d" }), /7d.*30d.*90d/i);
+  await assert.rejects(() => createProCheckout({ chain: "base", plan: "7d", payerAddress: "not-evm" }), /EVM address/i);
+  await assert.rejects(() => activateProCheckout({ intentId: "", claimSecret: "", txHash: "0x123" }), /Step 1/i);
+  await assert.rejects(() => getProStatus({ apiKey: "" }), /Pro API key/i);
+
+  const calls = [];
+  const mockFetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method, headers: init.headers, body: init.body ? JSON.parse(init.body) : null });
+    if (String(url).endsWith("/api/pro/checkout")) {
+      return {
+        ok: true,
+        status: 201,
+        text: async () => JSON.stringify({
+          ok: true,
+          intentId: "chk_evm_arb",
+          claimSecret: "sec_evm_arb",
+          chain: "arbitrum",
+          plan: "7d",
+          receiver: "0x1111111111111111111111111111111111111111",
+          usdcContract: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+          exactAmountMicros: "2004123",
+          exactAmountUsdc: "2.004123",
+          expiresAt: "2026-12-15T12:30:00.000Z"
+        })
+      };
+    }
+    if (String(url).endsWith("/api/pro/activate")) {
+      return {
+        ok: true,
+        status: 201,
+        text: async () => JSON.stringify({
+          ok: true,
+          apiKey: "mcpw_evmarbkey1234567",
+          plan: "7d",
+          chain: "arbitrum",
+          txHash: "0x" + "e".repeat(64),
+          expiresAt: "2026-12-22T12:00:00.000Z"
+        })
+      };
+    }
+    if (String(url).endsWith("/api/pro/status")) {
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({
+          ok: true,
+          active: true,
+          plan: "7d",
+          chain: "arbitrum",
+          daysRemaining: 6.8,
+          usage: { evmWatches: 1 },
+          limits: { maxEvmWatches: 15 }
+        })
+      };
+    }
+    return { ok: false, status: 404, text: async () => "{}" };
+  };
+
+  const quote = await createProCheckout({ chain: "arbitrum", plan: "7d", fetchImpl: mockFetch });
+  assert.equal(quote.chain, "arbitrum");
+  assert.equal(quote.exactAmountUsdc, "2.004123");
+
+  const act = await activateProCheckout({
+    intentId: quote.intentId,
+    claimSecret: quote.claimSecret,
+    txHash: "0x" + "e".repeat(64),
+    fetchImpl: mockFetch
+  });
+  assert.equal(act.apiKey, "mcpw_evmarbkey1234567");
+
+  const status = await getProStatus({ apiKey: act.apiKey, fetchImpl: mockFetch });
+  assert.equal(status.active, true);
+  assert.equal(status.daysRemaining, 6.8);
+  assert.equal(calls[2].headers.Authorization, "Bearer mcpw_evmarbkey1234567");
 });
 
 test("decodeRevertReason decodes Error(string), Panic(uint256), and custom 4-byte selectors", () => {

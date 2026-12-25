@@ -19,11 +19,42 @@ const {
   simulateEvmTx,
   listEvmWatches,
   createEvmWatch,
-  deleteEvmWatch
+  deleteEvmWatch,
+  createProCheckout,
+  activateProCheckout,
+  getProStatus
 } = require("./core");
 const { renderWebviewHtml } = require("./webview");
 
 const PRO_KEY_STATE = "evmDevkit.proApiKey";
+const PENDING_CHECKOUT_STATE = "evmDevkit.pendingProCheckout";
+
+function isUnexpiredCheckout(intent) {
+  if (!intent || typeof intent !== "object" || !intent.intentId || !intent.claimSecret) {
+    return false;
+  }
+  const expMs = typeof intent.expiresAtUnix === "number"
+    ? intent.expiresAtUnix * 1000
+    : Date.parse(intent.expiresAt || "");
+  return Number.isFinite(expMs) ? expMs > Date.now() + 5000 : true;
+}
+
+function publicCheckoutView(intent) {
+  if (!isUnexpiredCheckout(intent)) return null;
+  return {
+    intentId: intent.intentId,
+    chain: intent.chain,
+    plan: intent.plan,
+    receiver: intent.receiver,
+    usdcContract: intent.usdcContract || "",
+    exactAmountUsdc: intent.exactAmountUsdc,
+    exactAmountMicros: intent.exactAmountMicros,
+    payerAddress: intent.payerAddress || null,
+    createdAt: intent.createdAt || "",
+    expiresAt: intent.expiresAt || "",
+    expiresAtUnix: intent.expiresAtUnix || null
+  };
+}
 
 function computeKeccakPayload(rawInput, isHex) {
   const text = String(rawInput ?? "");
@@ -180,7 +211,14 @@ class EvmDevkitViewProvider {
 
     if (msg.type === "initSimWatch") {
       const apiKey = String(this.context.globalState.get(PRO_KEY_STATE, "") || "");
-      webview.postMessage({ type: "proKeyLoaded", apiKey });
+      const rawPending = this.context.globalState.get(PENDING_CHECKOUT_STATE, null);
+      const pendingCheckout = publicCheckoutView(rawPending);
+      webview.postMessage({ type: "proKeyLoaded", apiKey, pendingCheckout });
+      if (apiKey) {
+        getProStatus({ apiKey })
+          .then((status) => webview.postMessage({ type: "proStatusResult", ok: true, status }))
+          .catch((err) => webview.postMessage({ type: "proStatusResult", ok: false, error: err.message }));
+      }
       return;
     }
 
@@ -189,9 +227,16 @@ class EvmDevkitViewProvider {
       await this.context.globalState.update(PRO_KEY_STATE, apiKey);
       webview.postMessage({ type: "proKeyLoaded", apiKey });
       if (apiKey) {
+        try {
+          const status = await getProStatus({ apiKey });
+          webview.postMessage({ type: "proStatusResult", ok: true, status });
+        } catch (err) {
+          webview.postMessage({ type: "proStatusResult", ok: false, error: err.message });
+        }
         const data = await listEvmWatches(apiKey);
         webview.postMessage({ type: "watchesResult", data });
       } else {
+        webview.postMessage({ type: "proStatusResult", ok: true, status: null });
         webview.postMessage({ type: "watchesResult", data: { ok: true, watches: [], cleared: true } });
       }
       return;
@@ -200,7 +245,100 @@ class EvmDevkitViewProvider {
     if (msg.type === "clearProKey") {
       await this.context.globalState.update(PRO_KEY_STATE, "");
       webview.postMessage({ type: "proKeyLoaded", apiKey: "" });
+      webview.postMessage({ type: "proStatusResult", ok: true, status: null });
       webview.postMessage({ type: "watchesResult", data: { ok: true, watches: [], cleared: true } });
+      return;
+    }
+
+    if (msg.type === "proStatus") {
+      const apiKey = String(msg.apiKey || this.context.globalState.get(PRO_KEY_STATE, "") || "").trim();
+      if (!apiKey) {
+        webview.postMessage({ type: "proStatusResult", ok: true, status: null });
+        return;
+      }
+      try {
+        const status = await getProStatus({ apiKey });
+        webview.postMessage({ type: "proStatusResult", ok: true, status });
+      } catch (err) {
+        webview.postMessage({ type: "proStatusResult", ok: false, error: err.message });
+      }
+      return;
+    }
+
+    if (msg.type === "proCheckout") {
+      try {
+        const quote = await createProCheckout({
+          chain: msg.chain,
+          plan: msg.plan,
+          payerAddress: msg.payerAddress
+        });
+        const record = {
+          intentId: quote.intentId,
+          claimSecret: quote.claimSecret,
+          chain: quote.chain,
+          plan: quote.plan,
+          receiver: quote.receiver,
+          usdcContract: quote.usdcContract || "",
+          exactAmountUsdc: quote.exactAmountUsdc,
+          exactAmountMicros: quote.exactAmountMicros,
+          payerAddress: quote.payerAddress || null,
+          createdAt: quote.createdAt || "",
+          expiresAt: quote.expiresAt || "",
+          expiresAtUnix: quote.expiresAtUnix || null
+        };
+        await this.context.globalState.update(PENDING_CHECKOUT_STATE, record);
+        webview.postMessage({ type: "proCheckoutResult", ok: true, data: publicCheckoutView(record) });
+      } catch (err) {
+        webview.postMessage({ type: "proCheckoutResult", ok: false, error: err.message });
+      }
+      return;
+    }
+
+    if (msg.type === "proClearCheckout") {
+      await this.context.globalState.update(PENDING_CHECKOUT_STATE, null);
+      webview.postMessage({ type: "proCheckoutCleared" });
+      return;
+    }
+
+    if (msg.type === "proActivate") {
+      const rawPending = this.context.globalState.get(PENDING_CHECKOUT_STATE, null);
+      const pending = isUnexpiredCheckout(rawPending) ? rawPending : null;
+      const intentId = String((pending && pending.intentId) || msg.intentId || "").trim();
+      const claimSecret = String((pending && pending.claimSecret) || msg.claimSecret || "").trim();
+      try {
+        const activated = await activateProCheckout({
+          intentId,
+          claimSecret,
+          txHash: msg.txHash
+        });
+        const apiKey = String(activated.apiKey || "").trim();
+        if (!apiKey) {
+          throw new Error("Activation succeeded without an API key.");
+        }
+        await this.context.globalState.update(PRO_KEY_STATE, apiKey);
+        await this.context.globalState.update(PENDING_CHECKOUT_STATE, null);
+        let status = null;
+        try {
+          status = await getProStatus({ apiKey });
+        } catch {
+          status = null;
+        }
+        const watches = await listEvmWatches(apiKey);
+        webview.postMessage({
+          type: "proActivateResult",
+          ok: true,
+          activated: {
+            apiKey,
+            plan: activated.plan,
+            chain: activated.chain,
+            expiresAt: activated.expiresAt
+          },
+          status,
+          watches
+        });
+      } catch (err) {
+        webview.postMessage({ type: "proActivateResult", ok: false, error: err.message });
+      }
       return;
     }
 
