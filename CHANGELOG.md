@@ -2,6 +2,11 @@
 
 All notable changes to **EVM Calldata, ABI & Gas DevKit** will be documented in this file.
 
+## [1.2.3] - 2026-12-25
+
+### Added
+- Synced sidebar action bar and README with live **Sharp Perps** (`/perps`), **Copy Whales** (`/copy-whales`), **MoniSwap Top-50 Solana Rug-Shield** (`swap.monis.dpdns.org`), **AgentRoute 40 Bridge Corridors** (`route.monis.dpdns.org`), `@moni73/sharp-poly-cli@1.4.0`, `@moni73/defi-agent-tools@1.2.0`, and **Hugging Face Spaces & Dataset** (`https://huggingface.co/Moni73`).
+
 ## [1.2.2] - 2026-12-25
 
 ### Added

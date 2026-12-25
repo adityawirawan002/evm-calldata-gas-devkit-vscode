@@ -695,11 +695,19 @@ function renderWebviewHtml(webview) {
   <div class="footer-links">
     <span>Live EVM Routing, Widget &amp; CLIs:</span>
     <div>
-      <button class="link-btn" data-url="${escapeHtml(LINKS.agentRoute)}" type="button">AgentRoute</button>
+      <button class="link-btn" data-url="${escapeHtml(LINKS.agentRoute)}" type="button">AgentRoute (40 Corridors)</button>
       &middot;
       <button class="link-btn" data-url="${escapeHtml(LINKS.swapWidgetDemo)}" type="button">Swap Widget Demo</button>
       &middot;
       <button class="link-btn" data-url="${escapeHtml(LINKS.loopGuard)}" type="button">LoopGuard</button>
+      &middot;
+      <button class="link-btn" data-url="${escapeHtml(LINKS.sharpPerps)}" type="button">Sharp Perps</button>
+      &middot;
+      <button class="link-btn" data-url="${escapeHtml(LINKS.sharpCopyWhales)}" type="button">Copy Whales</button>
+      &middot;
+      <button class="link-btn" data-url="${escapeHtml(LINKS.moniSwap)}" type="button">MoniSwap Rug-Shield</button>
+      &middot;
+      <button class="link-btn" data-url="${escapeHtml(LINKS.huggingface)}" type="button">HF Spaces &amp; Dataset</button>
       &middot;
       <button class="link-btn" data-url="${escapeHtml(LINKS.cloudPro)}" type="button">Moni Watch Cloud</button>
     </div>
@@ -708,7 +716,9 @@ function renderWebviewHtml(webview) {
       &middot;
       <button class="link-btn" data-copy="io.github.adityawirawan002/agentroute" type="button">MCP: io.github.adityawirawan002/agentroute</button>
       &middot;
-      <button class="link-btn" data-copy="npx @moni73/sharp-poly-cli" type="button">Copy npx @moni73/sharp-poly-cli</button>
+      <button class="link-btn" data-copy="npx @moni73/sharp-poly-cli@1.4.0" type="button">Copy npx @moni73/sharp-poly-cli@1.4.0</button>
+      &middot;
+      <button class="link-btn" data-copy="npx @moni73/defi-agent-tools@1.2.0" type="button">Copy npx @moni73/defi-agent-tools@1.2.0</button>
     </div>
   </div>
 

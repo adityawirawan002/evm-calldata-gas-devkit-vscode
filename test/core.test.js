@@ -255,6 +255,12 @@ test("Webview HTML uses strict nonce CSP and includes all 4 tabs and ecosystem l
   assert.match(html, /npx @moni73\/swap-widget/);
   assert.match(html, /io\.github\.adityawirawan002\/agentroute/);
   assert.match(html, /npx @moni73\/sharp-poly-cli/);
+  assert.match(html, /npx @moni73\/sharp-poly-cli@1\.4\.0/);
+  assert.match(html, /npx @moni73\/defi-agent-tools@1\.2\.0/);
+  assert.match(html, /https:\/\/sharp\.monis\.dpdns\.org\/perps/);
+  assert.match(html, /https:\/\/sharp\.monis\.dpdns\.org\/copy-whales/);
+  assert.match(html, /https:\/\/swap\.monis\.dpdns\.org/);
+  assert.match(html, /https:\/\/huggingface\.co\/Moni73/);
   assert.match(html, /https:\/\/yield\.monis\.dpdns\.org/);
   assert.match(html, /https:\/\/monitor\.monis\.dpdns\.org\/#pro/);
   const webviewSrc = fs.readFileSync(path.join(__dirname, "..", "src", "webview.js"), "utf8");
