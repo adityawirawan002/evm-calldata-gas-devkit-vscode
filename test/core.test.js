@@ -256,7 +256,8 @@ test("Webview HTML uses strict nonce CSP and includes all 4 tabs and ecosystem l
   assert.match(html, /io\.github\.adityawirawan002\/agentroute/);
   assert.match(html, /npx @moni73\/sharp-poly-cli/);
   assert.match(html, /npx @moni73\/sharp-poly-cli@1\.4\.0/);
-  assert.match(html, /npx @moni73\/defi-agent-tools@1\.2\.0/);
+  assert.match(html, /npx @moni73\/defi-agent-tools@1\.3\.1/);
+  assert.match(html, /npx @moni73\/swap-widget@1\.1\.0/);
   assert.match(html, /https:\/\/sharp\.monis\.dpdns\.org\/perps/);
   assert.match(html, /https:\/\/sharp\.monis\.dpdns\.org\/copy-whales/);
   assert.match(html, /https:\/\/swap\.monis\.dpdns\.org/);
@@ -494,4 +495,85 @@ test("Live smoke test: OpenChain 4byte lookup & multi-chain EVM RPC gas prices",
   const gas = await fetchMultiChainGas({ timeoutMs: 8000 });
   assert.equal(gas.ok, true, "Expected at least one public EVM RPC to return gas price");
   assert.ok(gas.okCount >= 3, `Expected >=3 live RPC chains, got ${gas.okCount}`);
+});
+
+test("Strict https://-only external URL validation & EVM conversion deep-link builders", () => {
+  const {
+    LINKS,
+    COMPANION_PACKAGES,
+    isSafeExternalUrl,
+    sanitizeExternalUrl,
+    validateExternalUrl,
+    buildAgentRouteBridgeUrl,
+    buildConversionLinks
+  } = require("../src/core");
+
+  // Valid https URLs pass
+  assert.equal(isSafeExternalUrl("https://route.monis.dpdns.org/bridge/base-to-polygon"), true);
+  assert.equal(
+    sanitizeExternalUrl("https://route.monis.dpdns.org/?mode=bridge&fromChain=base&toChain=polygon&tokenIn=USDC&amount=100"),
+    "https://route.monis.dpdns.org/?mode=bridge&fromChain=base&toChain=polygon&tokenIn=USDC&amount=100"
+  );
+  assert.equal(validateExternalUrl("https://sharp.monis.dpdns.org/"), "https://sharp.monis.dpdns.org/");
+
+  // Unsafe schemes & malformed URLs strictly rejected
+  const badUrls = [
+    "javascript:alert(1)",
+    "JAVASCRIPT:alert(document.cookie)",
+    "http://route.monis.dpdns.org/",
+    "http://localhost:3000",
+    "data:text/html,<script>alert(1)</script>",
+    "file:///etc/passwd",
+    "vbscript:msgbox(1)",
+    "not-a-url",
+    "",
+    "   ",
+    null,
+    undefined,
+    "https://route.monis.dpdns.org/\nfoo"
+  ];
+  for (const bad of badUrls) {
+    assert.equal(isSafeExternalUrl(bad), false, `Expected reject for ${String(bad)}`);
+    assert.throws(() => sanitizeExternalUrl(bad), /Only valid https:\/\/ URLs are permitted/i);
+    assert.throws(() => validateExternalUrl(bad), /Only valid https:\/\/ URLs are permitted/i);
+  }
+
+  // Deep-link builders
+  assert.equal(
+    buildAgentRouteBridgeUrl(),
+    "https://route.monis.dpdns.org/?mode=bridge&fromChain=base&toChain=polygon&tokenIn=USDC&amount=100"
+  );
+  assert.equal(
+    buildAgentRouteBridgeUrl({ fromChain: "arbitrum", toChain: "base", tokenIn: "ETH", amount: 0.5 }),
+    "https://route.monis.dpdns.org/?mode=bridge&fromChain=arbitrum&toChain=base&tokenIn=ETH&amount=0.5"
+  );
+
+  const links = buildConversionLinks();
+  assert.ok(links.length >= 7);
+  for (const item of links) {
+    assert.equal(isSafeExternalUrl(item.url), true, `Unsafe conversion link: ${item.url}`);
+  }
+  assert.ok(links.some((l) => l.url === "https://route.monis.dpdns.org/bridge/base-to-polygon"));
+  assert.ok(links.some((l) => l.url === "https://sharp.monis.dpdns.org/"));
+  assert.ok(links.some((l) => l.url === "https://funding.monis.dpdns.org/"));
+  assert.ok(links.some((l) => l.url === "https://yield.monis.dpdns.org/"));
+  assert.ok(links.some((l) => l.url === "https://tools.monis.dpdns.org/evm-decoder"));
+  assert.ok(links.some((l) => l.url === "https://tools.monis.dpdns.org/"));
+
+  // Synced companion package versions
+  assert.equal(COMPANION_PACKAGES.defiAgentToolsNpm, "@moni73/defi-agent-tools@1.3.1");
+  assert.equal(COMPANION_PACKAGES.swapWidgetNpm, "@moni73/swap-widget@1.1.0");
+  assert.equal(COMPANION_PACKAGES.defiAgentToolsPy, "defi-agent-tools-py@0.4.1");
+
+  // Webview renders conversion links, client-side https guard, synced versions, and zero unsafe DOM
+  const html = renderWebviewHtml({ cspSource: "vscode-webview://unit-test" });
+  assert.ok(html.includes(LINKS.agentRouteBasePolygon));
+  assert.ok(html.includes(LINKS.fundingRadar));
+  assert.ok(html.includes(LINKS.evmDecoderOnline));
+  assert.ok(html.includes("@moni73/defi-agent-tools@1.3.1"));
+  assert.ok(html.includes("@moni73/swap-widget@1.1.0"));
+  assert.ok(html.includes("defi-agent-tools-py==0.4.1"));
+  assert.ok(html.includes("function isSafeExternalUrl("));
+  assert.ok(html.includes("function openSafeExternal("));
+  assert.equal(/\.innerHTML\s*=|onclick\s*=|\sstyle\s*=/i.test(html), false);
 });

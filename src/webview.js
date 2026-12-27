@@ -695,15 +695,25 @@ function renderWebviewHtml(webview) {
   <div class="footer-links">
     <span>Live EVM Routing, Widget &amp; CLIs:</span>
     <div>
-      <button class="link-btn" data-url="${escapeHtml(LINKS.agentRoute)}" type="button">AgentRoute (40 Corridors)</button>
+      <button class="link-btn" data-url="${escapeHtml(LINKS.agentRouteBridge)}" type="button">AgentRoute 59-Chain Bridge</button>
+      &middot;
+      <button class="link-btn" data-url="${escapeHtml(LINKS.agentRouteBasePolygon)}" type="button">Base &rarr; Polygon Corridor</button>
       &middot;
       <button class="link-btn" data-url="${escapeHtml(LINKS.swapWidgetDemo)}" type="button">Swap Widget Demo</button>
       &middot;
-      <button class="link-btn" data-url="${escapeHtml(LINKS.loopGuard)}" type="button">LoopGuard</button>
+      <button class="link-btn" data-url="${escapeHtml(LINKS.sharp)}" type="button">Sharp CLOB V2 &amp; Perps</button>
       &middot;
       <button class="link-btn" data-url="${escapeHtml(LINKS.sharpPerps)}" type="button">Sharp Perps</button>
       &middot;
       <button class="link-btn" data-url="${escapeHtml(LINKS.sharpCopyWhales)}" type="button">Copy Whales</button>
+      &middot;
+      <button class="link-btn" data-url="${escapeHtml(LINKS.fundingRadar)}" type="button">Funding Radar</button>
+      &middot;
+      <button class="link-btn" data-url="${escapeHtml(LINKS.loopGuard)}" type="button">LoopGuard Risk</button>
+      &middot;
+      <button class="link-btn" data-url="${escapeHtml(LINKS.evmDecoderOnline)}" type="button">Online EVM Decoder</button>
+      &middot;
+      <button class="link-btn" data-url="${escapeHtml(LINKS.moniTools)}" type="button">Moni DevTools</button>
       &middot;
       <button class="link-btn" data-url="${escapeHtml(LINKS.moniSwap)}" type="button">MoniSwap Rug-Shield</button>
       &middot;
@@ -712,13 +722,15 @@ function renderWebviewHtml(webview) {
       <button class="link-btn" data-url="${escapeHtml(LINKS.cloudPro)}" type="button">Moni Watch Cloud</button>
     </div>
     <div>
-      <button class="link-btn" data-copy="npx @moni73/swap-widget" type="button">Copy npx @moni73/swap-widget</button>
+      <button class="link-btn" data-copy="npx @moni73/defi-agent-tools@1.3.1" type="button">Copy npx @moni73/defi-agent-tools@1.3.1</button>
+      &middot;
+      <button class="link-btn" data-copy="npx @moni73/swap-widget@1.1.0" type="button">Copy npx @moni73/swap-widget@1.1.0</button>
+      &middot;
+      <button class="link-btn" data-copy="pip install defi-agent-tools-py==0.4.1" type="button">Copy pip install defi-agent-tools-py==0.4.1</button>
       &middot;
       <button class="link-btn" data-copy="io.github.adityawirawan002/agentroute" type="button">MCP: io.github.adityawirawan002/agentroute</button>
       &middot;
       <button class="link-btn" data-copy="npx @moni73/sharp-poly-cli@1.4.0" type="button">Copy npx @moni73/sharp-poly-cli@1.4.0</button>
-      &middot;
-      <button class="link-btn" data-copy="npx @moni73/defi-agent-tools@1.2.0" type="button">Copy npx @moni73/defi-agent-tools@1.2.0</button>
     </div>
   </div>
 
@@ -779,13 +791,31 @@ function renderWebviewHtml(webview) {
         });
       }
 
+      function isSafeExternalUrl(raw) {
+        if (typeof raw !== "string") return false;
+        const trimmed = raw.trim();
+        if (!trimmed) return false;
+        try {
+          const parsed = new URL(trimmed);
+          return parsed.protocol === "https:" && Boolean(parsed.hostname);
+        } catch {
+          return false;
+        }
+      }
+
+      function openSafeExternal(rawUrl) {
+        if (!isSafeExternalUrl(rawUrl)) return;
+        const parsed = new URL(rawUrl.trim());
+        vscode.postMessage({ type: "openExternal", url: parsed.toString() });
+      }
+
       document.querySelectorAll(".tab").forEach((btn) => {
         btn.addEventListener("click", () => switchTab(btn.dataset.tab));
       });
 
       document.querySelectorAll(".link-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
-          if (btn.dataset.url) vscode.postMessage({ type: "openExternal", url: btn.dataset.url });
+          if (btn.dataset.url) openSafeExternal(btn.dataset.url);
         });
       });
 
@@ -1059,7 +1089,7 @@ function renderWebviewHtml(webview) {
           payPlan: String(c.plan || "30d"),
           payIntent: String(c.intentId || "ide_handoff")
         });
-        vscode.postMessage({ type: "openExternal", url: "https://monitor.monis.dpdns.org/?" + qs.toString() });
+        openSafeExternal("https://monitor.monis.dpdns.org/?" + qs.toString());
       });
 
       byId("co-activate-btn").addEventListener("click", () => {

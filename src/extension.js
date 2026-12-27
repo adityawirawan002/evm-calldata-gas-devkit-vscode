@@ -11,7 +11,7 @@ const {
   convertEthUnits,
   hexToDecimal,
   decimalToHex,
-  validateExternalUrl,
+  sanitizeExternalUrl,
   lookupOpenchainSelector,
   fetchMultiChainGas,
   fetchAgentRouteQuote,
@@ -387,10 +387,10 @@ class EvmDevkitViewProvider {
 
     if (msg.type === "openExternal") {
       try {
-        const safe = validateExternalUrl(msg.url);
+        const safe = sanitizeExternalUrl(msg.url);
         await vscode.env.openExternal(vscode.Uri.parse(safe));
       } catch {
-        // ignore invalid URLs
+        // ignore unsafe or non-https URLs
       }
     }
   }

@@ -22,11 +22,11 @@ A **zero-dependency** Ethereum & EVM developer toolkit for **VS Code, Cursor, Wi
 
 ### 4. Multi-Chain Gas & Live DeFi Routing (`Gas & Routes` tab)
 - Live `eth_gasPrice` monitor across **Ethereum**, **Base**, **Arbitrum**, **Optimism**, and **Polygon** with estimated native-token costs for 21k transfers, 65k ERC-20 transfers, and 150k swaps.
-- Live 59-chain swap & **40 Bridge Corridors** quote preview via [AgentRoute](https://route.monis.dpdns.org) (Official MCP: `io.github.adityawirawan002/agentroute` at `https://route.monis.dpdns.org/mcp`).
-- Embeddable Cross-Chain Swap Widget: run `npx @moni73/swap-widget` or try the [Live Swap Widget Demo](https://adityawirawan002.github.io/cross-chain-swap-widget/).
-- Live Pendle PT × Morpho Blue leveraged yield preview via [LoopGuard](https://yield.monis.dpdns.org).
-- Live [Sharp Perps (`/perps`)](https://sharp.monis.dpdns.org/perps), [Copy Whales (`/copy-whales`)](https://sharp.monis.dpdns.org/copy-whales), and Polymarket CLOB V2 CLI: `npx @moni73/sharp-poly-cli@1.4.0`.
-- [MoniSwap Top-50 Solana Rug-Shield](https://swap.monis.dpdns.org), Unified DeFi Agent Tools (`npx @moni73/defi-agent-tools@1.2.0` · [Portal](https://adityawirawan002.github.io/defi-agent-tools/)), and [Hugging Face Spaces & Dataset](https://huggingface.co/Moni73).
+- Live 59-chain EVM swap & bridge routing via [AgentRoute Bridge (Base → Polygon USDC)](https://route.monis.dpdns.org/?mode=bridge&fromChain=base&toChain=polygon&tokenIn=USDC&amount=100) and [Base → Polygon Corridor](https://route.monis.dpdns.org/bridge/base-to-polygon) (Official MCP: `io.github.adityawirawan002/agentroute`).
+- Embeddable Cross-Chain Swap Widget: run `npx @moni73/swap-widget@1.1.0` or try the [Live Swap Widget Demo](https://adityawirawan002.github.io/cross-chain-swap-widget/).
+- Live [Moni Funding Radar](https://funding.monis.dpdns.org/) and Pendle PT × Morpho Blue risk simulator via [LoopGuard](https://yield.monis.dpdns.org/).
+- Live [Sharp Polymarket CLOB V2 & Perps Terminal](https://sharp.monis.dpdns.org/) ([`/perps`](https://sharp.monis.dpdns.org/perps), [`/copy-whales`](https://sharp.monis.dpdns.org/copy-whales)) and CLI `npx @moni73/sharp-poly-cli@1.4.0`.
+- [Moni DevTools Online EVM Decoder](https://tools.monis.dpdns.org/evm-decoder) & [Moni DevTools](https://tools.monis.dpdns.org/), [MoniSwap Top-50 Solana Rug-Shield](https://swap.monis.dpdns.org), Unified DeFi Agent Tools (`npx @moni73/defi-agent-tools@1.3.1`, Python `defi-agent-tools-py@0.4.1` · [Portal](https://adityawirawan002.github.io/defi-agent-tools/)), and [Hugging Face Spaces & Dataset](https://huggingface.co/Moni73).
 
 ### 5. Cloud `eth_call` Simulator & 24×7 Proxy/Balance Watcher (`Sim & Watch` tab)
 - **100% Free Multi-Chain `eth_call` Simulator (Zero Key)**: Simulate contract calls across **Ethereum**, **Base**, **Arbitrum**, **Optimism**, and **Polygon** with parallel `eth_estimateGas` and automatic Solidity `Error(string)` / `Panic(uint256)` / custom 4-byte revert decoding.
@@ -47,7 +47,7 @@ Open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`) or right-click any edi
 
 - **Zero runtime npm dependencies** — ships pure JavaScript & Node built-ins only.
 - **Offline-first** — Keccak-256, EIP-55, BigInt conversions, and built-in calldata decoding never make network calls unless you explicitly click a live lookup/refresh button.
-- **Strict Webview CSP** — cryptographic per-render `nonce` with `default-src 'none'`.
+- **Strict Webview CSP & `https://`-only URL Allowlist** — cryptographic per-render `nonce` with `default-src 'none'`, pure DOM rendering (zero `innerHTML`, zero inline event handlers), and strict `https://`-only external URL validation in both Webview and Extension Host.
 
 ## License
 

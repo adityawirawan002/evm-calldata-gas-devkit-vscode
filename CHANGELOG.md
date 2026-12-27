@@ -2,6 +2,15 @@
 
 All notable changes to **EVM Calldata, ABI & Gas DevKit** will be documented in this file.
 
+## [1.2.4] - 2026-12-27
+
+### Security
+- Hardened external link validation to strict `https://`-only (`isSafeExternalUrl` / `sanitizeExternalUrl`) in both Webview and Extension Host (`vscode.env.openExternal`), strictly rejecting `http:`, `javascript:`, `data:`, `file:`, and malformed URLs.
+
+### Added
+- Exported pure deep-link helpers `buildAgentRouteBridgeUrl` and `buildConversionLinks` plus synced `COMPANION_PACKAGES` (`@moni73/defi-agent-tools@1.3.1`, `@moni73/swap-widget@1.1.0`, `defi-agent-tools-py@0.4.1`).
+- Wired verified 1-click non-custodial EVM developer deep-links in the sidebar action bar: AgentRoute 59-Chain Bridge (`?mode=bridge&fromChain=base&toChain=polygon&tokenIn=USDC&amount=100`), Base→Polygon Corridor (`/bridge/base-to-polygon`), Sharp CLOB V2 & Perps Terminal, Moni Funding Radar, LoopGuard DeFi Risk Simulator, and Moni DevTools Online EVM Decoder.
+
 ## [1.2.3] - 2026-12-25
 
 ### Added

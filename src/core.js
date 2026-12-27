@@ -7,11 +7,16 @@ const CLOUD_BASE_URL = "https://monitor.monis.dpdns.org";
 
 const LINKS = Object.freeze({
   agentRoute: "https://route.monis.dpdns.org",
+  agentRouteBridge: "https://route.monis.dpdns.org/?mode=bridge&fromChain=base&toChain=polygon&tokenIn=USDC&amount=100",
+  agentRouteBasePolygon: "https://route.monis.dpdns.org/bridge/base-to-polygon",
   swapWidgetDemo: "https://adityawirawan002.github.io/cross-chain-swap-widget/",
-  loopGuard: "https://yield.monis.dpdns.org",
-  sharp: "https://sharp.monis.dpdns.org",
+  fundingRadar: "https://funding.monis.dpdns.org/",
+  loopGuard: "https://yield.monis.dpdns.org/",
+  sharp: "https://sharp.monis.dpdns.org/",
   sharpPerps: "https://sharp.monis.dpdns.org/perps",
   sharpCopyWhales: "https://sharp.monis.dpdns.org/copy-whales",
+  evmDecoderOnline: "https://tools.monis.dpdns.org/evm-decoder",
+  moniTools: "https://tools.monis.dpdns.org/",
   moniSwap: "https://swap.monis.dpdns.org",
   defiAgentTools: "https://adityawirawan002.github.io/defi-agent-tools/",
   huggingface: "https://huggingface.co/Moni73",
@@ -19,6 +24,13 @@ const LINKS = Object.freeze({
   cloudMonitor: CLOUD_BASE_URL,
   cloudPro: `${CLOUD_BASE_URL}/#pro`,
   repo: "https://github.com/adityawirawan002/evm-calldata-gas-devkit-vscode"
+});
+
+const COMPANION_PACKAGES = Object.freeze({
+  defiAgentToolsNpm: "@moni73/defi-agent-tools@1.3.1",
+  swapWidgetNpm: "@moni73/swap-widget@1.1.0",
+  defiAgentToolsPy: "defi-agent-tools-py@0.4.1",
+  sharpPolyCliNpm: "@moni73/sharp-poly-cli@1.4.0"
 });
 
 const API_DEFAULTS = Object.freeze({
@@ -719,12 +731,83 @@ function decimalToHex(decStr, padBytes = 0) {
  * 4. Network Helpers (Zero-Dep IPv4-Safe HTTP/HTTPS + Optional fetchImpl)    *
  * ========================================================================== */
 
-function validateExternalUrl(rawUrl) {
-  const parsed = new URL(String(rawUrl || "").trim());
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new Error("Only http:// and https:// URLs are permitted.");
+function isSafeExternalUrl(rawUrl) {
+  if (typeof rawUrl !== "string") return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" && Boolean(parsed.hostname);
+  } catch {
+    return false;
   }
-  return parsed.toString();
+}
+
+function sanitizeExternalUrl(rawUrl) {
+  if (!isSafeExternalUrl(rawUrl)) {
+    throw new Error("Only valid https:// URLs are permitted.");
+  }
+  return new URL(rawUrl.trim()).toString();
+}
+
+function validateExternalUrl(rawUrl) {
+  return sanitizeExternalUrl(rawUrl);
+}
+
+function buildAgentRouteBridgeUrl(options = {}) {
+  const fromChain = String(options.fromChain || "base").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "") || "base";
+  const toChain = String(options.toChain || "polygon").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "") || "polygon";
+  const tokenIn = String(options.tokenIn || "USDC").trim().toUpperCase().replace(/[^A-Z0-9._-]/g, "") || "USDC";
+  const amountNum = Number(options.amount ?? 100);
+  const amount = Number.isFinite(amountNum) && amountNum > 0 ? String(amountNum) : "100";
+  const params = new URLSearchParams({
+    mode: "bridge",
+    fromChain,
+    toChain,
+    tokenIn,
+    amount
+  });
+  return sanitizeExternalUrl(`https://route.monis.dpdns.org/?${params.toString()}`);
+}
+
+function buildConversionLinks() {
+  return Object.freeze([
+    Object.freeze({
+      id: "agentroute-bridge",
+      label: "AgentRoute 59-Chain Bridge",
+      url: sanitizeExternalUrl(buildAgentRouteBridgeUrl())
+    }),
+    Object.freeze({
+      id: "agentroute-base-polygon",
+      label: "Base → Polygon Bridge",
+      url: sanitizeExternalUrl(LINKS.agentRouteBasePolygon)
+    }),
+    Object.freeze({
+      id: "sharp-terminal",
+      label: "Sharp CLOB V2 & Perps",
+      url: sanitizeExternalUrl(LINKS.sharp)
+    }),
+    Object.freeze({
+      id: "funding-radar",
+      label: "Moni Funding Radar",
+      url: sanitizeExternalUrl(LINKS.fundingRadar)
+    }),
+    Object.freeze({
+      id: "loopguard",
+      label: "LoopGuard Risk Simulator",
+      url: sanitizeExternalUrl(LINKS.loopGuard)
+    }),
+    Object.freeze({
+      id: "evm-decoder-online",
+      label: "Online EVM Decoder",
+      url: sanitizeExternalUrl(LINKS.evmDecoderOnline)
+    }),
+    Object.freeze({
+      id: "moni-devtools",
+      label: "Moni DevTools",
+      url: sanitizeExternalUrl(LINKS.moniTools)
+    })
+  ]);
 }
 
 function nodeHttpRequest(url, options = {}) {
@@ -1307,6 +1390,7 @@ async function getProStatus({ baseUrl, apiKey, fetchImpl, timeoutMs } = {}) {
 module.exports = {
   CLOUD_BASE_URL,
   LINKS,
+  COMPANION_PACKAGES,
   API_DEFAULTS,
   GAS_CHAINS,
   SELECTOR_DICTIONARY,
@@ -1330,7 +1414,11 @@ module.exports = {
   convertEthUnits,
   hexToDecimal,
   decimalToHex,
+  isSafeExternalUrl,
+  sanitizeExternalUrl,
   validateExternalUrl,
+  buildAgentRouteBridgeUrl,
+  buildConversionLinks,
   lookupOpenchainSelector,
   fetchMultiChainGas,
   fetchAgentRouteQuote,
